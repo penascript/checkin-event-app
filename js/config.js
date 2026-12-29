@@ -5,7 +5,7 @@
  */
 window.APP_CONFIG = {
   // Contoh: 'https://script.google.com/macros/s/AKfycbxxxxxxxxxxxxxxxxx/exec'
-  GAS_API_URL: 'hhttps://script.google.com/macros/s/AKfycbzTimAhUOePUvEG_qPXbSpyX9-EAh5hgvIPC7-aP_AMA-2TVIlza4fbpKx6DWXnaIXzng/exec',
+  GAS_API_URL: 'https://script.google.com/macros/s/AKfycbzTimAhUOePUvEG_qPXbSpyX9-EAh5hgvIPC7-aP_AMA-2TVIlza4fbpKx6DWXnaIXzng/exec',
 
   // Timeout permintaan API (ms)
   REQUEST_TIMEOUT_MS: 20000
