@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Pendaftaran Event &amp; QR Check-in</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Fira Code -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: '#0D1B2A',
+            slateBlue: '#1B263B',
+            amberGold: '#E0A96D',
+            softLight: '#F8FAFC',
+            surface: '#FFFFFF',
+            textMain: '#0F172A',
+            textMuted: '#64748B'
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"Fira Code"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Icons, QR Generator, QR Scanner & SweetAlert2 -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-softLight text-textMain font-sans min-h-screen flex flex-col antialiased">
+
+  <!-- Navigasi Atas Minimal (Mobile-First) -->
+  <nav class="sticky top-0 z-40 bg-navy text-white border-b border-white/10 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+      <button type="button" onclick="navigateTo('peserta')" class="flex items-center gap-2 text-left focus:outline-none">
+        <span class="w-8 h-8 rounded-lg bg-amberGold/20 border border-amberGold/40 flex items-center justify-center text-amberGold shrink-0">
+          <i data-lucide="qr-code" class="w-4 h-4"></i>
+        </span>
+        <span class="font-bold text-sm sm:text-base tracking-tight truncate">Event Check-in</span>
+      </button>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button type="button" id="nav-btn-peserta" onclick="navigateTo('peserta')"
+          class="nav-pill active px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          Daftar
+        </button>
+
+        <button type="button" id="nav-btn-scanner" onclick="navigateTo('scanner')"
+          class="nav-pill hidden px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          Scan QR
+        </button>
+
+        <button type="button" id="nav-btn-admin" onclick="navigateTo('admin')"
+          class="nav-pill hidden px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          Admin
+        </button>
+
+        <button type="button" id="nav-btn-login" onclick="navigateTo('login')"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1">
+          <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+          <span>Login</span>
+        </button>
+
+        <button type="button" id="nav-btn-logout" onclick="handleLogout()"
+          class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-400/30 transition flex items-center gap-1">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Keluar</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Kontainer Toast Notifikasi Atas Tengah -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <main class="flex-1 w-full">
+
+    <!-- ==================== VIEW 1: PENDAFTARAN PESERTA ==================== -->
+    <section id="view-peserta" class="view-section active">
+      <header class="bg-navy text-white pt-6 pb-16 px-4 relative overflow-hidden">
+        <div class="absolute -right-16 -top-16 w-56 h-56 rounded-full bg-amberGold/10 blur-3xl pointer-events-none"></div>
+        <div class="absolute -left-12 bottom-0 w-44 h-44 rounded-full bg-slateBlue/60 blur-2xl pointer-events-none"></div>
+
+        <div class="max-w-lg mx-auto relative z-10 text-center sm:text-left">
+          <span id="badge-status-event"
+            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-amberGold text-navy shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-navy animate-pulse"></span>
+            PENDAFTARAN DIBUKA
+          </span>
+
+          <h1 id="header-nama-event" class="mt-3 text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight">
+            Memuat informasi event...
+          </h1>
+
+          <div id="header-meta-event" class="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-sm text-slate-300">
+            <span class="inline-flex items-center justify-center sm:justify-start gap-1.5">
+              <i data-lucide="calendar" class="w-4 h-4 text-amberGold shrink-0"></i>
+              <span id="header-tanggal-event">-</span>
+            </span>
+            <span class="inline-flex items-center justify-center sm:justify-start gap-1.5">
+              <i data-lucide="map-pin" class="w-4 h-4 text-amberGold shrink-0"></i>
+              <span id="header-lokasi-event">-</span>
+            </span>
+          </div>
+
+          <p id="header-deskripsi-event" class="mt-3 text-sm text-slate-300/90 leading-relaxed hidden"></p>
+        </div>
+      </header>
+
+      <div class="max-w-lg mx-auto px-4 -mt-10 pb-10 relative z-20">
+        <div id="banner-no-event" class="hidden card-surface p-6 text-center mb-4">
+          <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="calendar-off" class="w-6 h-6"></i>
+          </div>
+          <h2 class="text-lg font-bold text-textMain">Pendaftaran Belum Dibuka</h2>
+          <p class="text-sm text-textMuted mt-1">Saat ini belum ada event yang sedang aktif. Silakan hubungi panitia atau coba kembali nanti.</p>
+          <button type="button" onclick="loadDataPendaftaran(true)" class="btn-secondary mt-4">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span>Muat Ulang</span>
+          </button>
+        </div>
+
+        <div id="card-form-pendaftaran" class="card-surface p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-5">
+            <div>
+              <h2 class="text-lg font-bold text-textMain">Formulir Pendaftaran</h2>
+              <p class="text-xs text-textMuted mt-0.5">Lengkapi data diri untuk mendapatkan QR Code tiket.</p>
+            </div>
+            <button type="button" onclick="loadDataPendaftaran(true)" title="Segarkan data event & pengundang"
+              class="w-10 h-10 rounded-xl border border-slate-200 flex items-center justify-center text-textMuted hover:text-navy hover:border-navy/30 transition shrink-0">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <form id="form-pendaftaran" class="space-y-4" novalidate>
+            <div>
+              <label for="input-nama" class="form-label">Nama Lengkap <span class="text-red-500">*</span></label>
+              <input type="text" id="input-nama" name="nama_peserta" required
+                placeholder="Contoh: Budi Santoso" autocomplete="name" class="form-input">
+              <p id="err-nama" class="form-error hidden"></p>
+            </div>
+
+            <div>
+              <label for="input-kontak" class="form-label">Nomor Kontak / WhatsApp <span class="text-red-500">*</span></label>
+              <input type="tel" id="input-kontak" name="no_kontak" required inputmode="numeric"
+                placeholder="Contoh: 081234567890" autocomplete="tel" class="form-input">
+              <p id="err-kontak" class="form-error hidden"></p>
+            </div>
+
+            <div>
+              <label for="input-alamat" class="form-label">Alamat Domisili <span class="text-red-500">*</span></label>
+              <textarea id="input-alamat" name="alamat" rows="2" required
+                placeholder="Contoh: Jl. Sudirman No. 10, Jakarta" class="form-input resize-none"></textarea>
+              <p id="err-alamat" class="form-error hidden"></p>
+            </div>
+
+            <div>
+              <label for="input-pengundang" class="form-label">Nama Pengundang <span class="text-red-500">*</span></label>
+              <select id="input-pengundang" name="nama_pengundang" required class="form-input bg-white">
+                <option value="">Memuat daftar pengundang...</option>
+              </select>
+              <p id="err-pengundang" class="form-error hidden"></p>
+            </div>
+
+            <button type="submit" id="btn-submit-daftar" class="btn-primary w-full mt-2">
+              <i data-lucide="ticket" class="w-4 h-4"></i>
+              <span>Daftar &amp; Dapatkan QR Code</span>
+            </button>
+          </form>
+        </div>
+
+        <div id="card-tiket-qr" class="hidden card-surface overflow-hidden animate-fade-in">
+          <div class="bg-navy text-white px-5 py-4 text-center">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+              PENDAFTARAN BERHASIL
+            </span>
+            <h2 id="tiket-nama-event" class="mt-2 text-lg font-bold leading-snug">-</h2>
+            <p id="tiket-meta-event" class="text-xs text-slate-300 mt-0.5">-</p>
+          </div>
+
+          <div class="p-5 sm:p-6 text-center">
+            <p class="text-xs text-textMuted mb-3">Tunjukkan QR Code ini kepada petugas saat registrasi ulang di lokasi.</p>
+            <div class="inline-flex flex-col items-center justify-center p-4 bg-white border-2 border-dashed border-slate-200 rounded-2xl shadow-sm">
+              <div id="qr-canvas-container" class="flex items-center justify-center min-w-[240px] min-h-[240px]"></div>
+            </div>
+            <div class="mt-4 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
+              <p class="text-[11px] uppercase tracking-wider font-semibold text-textMuted">ID Tiket Peserta</p>
+              <p id="tiket-kode-qr" class="font-mono-code text-lg sm:text-xl font-bold text-navy tracking-wider mt-0.5 select-all">-</p>
+            </div>
+            <div class="mt-4 text-left bg-slate-50/70 rounded-xl p-4 space-y-2 text-sm border border-slate-100">
+              <div class="flex justify-between gap-3">
+                <span class="text-textMuted shrink-0">Nama</span>
+                <span id="tiket-nama-peserta" class="font-semibold text-textMain text-right">-</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-textMuted shrink-0">Kontak</span>
+                <span id="tiket-kontak-peserta" class="font-medium text-textMain text-right">-</span>
+              </div>
+              <div class="flex justify-between gap-3">
+                <span class="text-textMuted shrink-0">Pengundang</span>
+                <span id="tiket-pengundang-peserta" class="font-semibold text-navy text-right">-</span>
+              </div>
+            </div>
+            <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button type="button" id="btn-download-qr" onclick="downloadTiketPng()" class="btn-primary w-full">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Download Tiket (PNG)</span>
+              </button>
+              <button type="button" id="btn-salin-kode" onclick="salinKodeQr()" class="btn-secondary w-full">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+                <span>Salin ID Tiket</span>
+              </button>
+            </div>
+            <button type="button" onclick="resetFormPendaftaran()"
+              class="mt-4 text-xs font-semibold text-textMuted hover:text-navy underline underline-offset-4 transition py-2">
+              Daftar Peserta Lainnya
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: LOGIN ==================== -->
+    <section id="view-login" class="view-section px-4 py-10">
+      <div class="max-w-sm mx-auto bg-slateBlue text-white rounded-2xl p-6 shadow-xl border border-white/10">
+        <div class="text-center mb-6">
+          <div class="w-12 h-12 rounded-xl bg-amberGold/20 border border-amberGold/30 text-amberGold flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="shield-check" class="w-6 h-6"></i>
+          </div>
+          <h2 class="text-xl font-bold tracking-tight">Login Petugas &amp; Admin</h2>
+          <p class="text-xs text-slate-300 mt-1">Masuk untuk mengelola event atau melakukan scan QR check-in.</p>
+        </div>
+
+        <form id="form-login" class="space-y-4" novalidate>
+          <div>
+            <label for="login-username" class="block text-xs font-semibold text-slate-200 mb-1.5">Username</label>
+            <input type="text" id="login-username" required autocomplete="username" autocapitalize="none"
+              placeholder="Masukkan username"
+              class="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl bg-navy/80 border border-white/15 text-white placeholder-slate-400 text-sm outline-none focus:border-amberGold focus:ring-2 focus:ring-amberGold/30 transition">
+          </div>
+          <div>
+            <label for="login-password" class="block text-xs font-semibold text-slate-200 mb-1.5">Password</label>
+            <div class="relative">
+              <input type="password" id="login-password" required autocomplete="current-password"
+                placeholder="Masukkan password"
+                class="w-full min-h-[46px] pl-3.5 pr-11 py-2.5 rounded-xl bg-navy/80 border border-white/15 text-white placeholder-slate-400 text-sm outline-none focus:border-amberGold focus:ring-2 focus:ring-amberGold/30 transition">
+              <button type="button" onclick="toggleLoginPassword()" title="Tampilkan/Sembunyikan password"
+                class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-slate-400 hover:text-amberGold transition">
+                <i id="login-eye-icon" data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+          <button type="submit" id="btn-submit-login" class="btn-accent w-full mt-2">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            <span>Masuk ke Sistem</span>
+          </button>
+        </form>
+
+        <button type="button" onclick="navigateTo('peserta')"
+          class="w-full mt-4 text-xs text-slate-300 hover:text-white underline underline-offset-4 py-2 transition">
+          Kembali ke Halaman Pendaftaran
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: DASHBOARD ADMIN ==================== -->
+    <section id="view-admin" class="view-section px-4 py-5 sm:py-6">
+      <div class="max-w-5xl mx-auto space-y-5">
+        <div class="bg-navy text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amberGold text-navy">
+              DASHBOARD ADMIN
+            </span>
+            <h2 class="text-lg sm:text-xl font-bold mt-1.5">Halo, <span id="admin-user-name">Admin</span></h2>
+            <p class="text-xs text-slate-300">Kelola event aktif, pengundang, akun user, dan pantau kehadiran peserta.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="navigateTo('scanner')" class="btn-accent text-xs px-3.5">
+              <i data-lucide="scan-line" class="w-4 h-4"></i>
+              <span>Buka Scanner</span>
+            </button>
+            <button type="button" onclick="refreshAllAdminData()" title="Segarkan semua data"
+              class="min-h-[46px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 transition flex items-center justify-center">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="card-surface p-4">
+            <p class="text-[11px] font-semibold text-textMuted uppercase tracking-wide">Total Peserta</p>
+            <p id="stat-total-peserta" class="text-2xl font-extrabold text-navy mt-1">0</p>
+          </div>
+          <div class="card-surface p-4">
+            <p class="text-[11px] font-semibold text-emerald-600 uppercase tracking-wide">Sudah Hadir</p>
+            <p id="stat-hadir-peserta" class="text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+          </div>
+          <div class="card-surface p-4">
+            <p class="text-[11px] font-semibold text-amber-600 uppercase tracking-wide">Belum Hadir</p>
+            <p id="stat-belum-peserta" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+          </div>
+          <div class="card-surface p-4">
+            <p class="text-[11px] font-semibold text-textMuted uppercase tracking-wide">Pengundang</p>
+            <p id="stat-total-pengundang" class="text-2xl font-extrabold text-slateBlue mt-1">0</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <button type="button" id="admin-tab-btn-event" onclick="switchAdminTab('event')"
+            class="admin-tab-btn active shrink-0 min-h-[44px] px-4 rounded-xl text-sm font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="calendar" class="w-4 h-4"></i><span>Event</span>
+          </button>
+          <button type="button" id="admin-tab-btn-pengundang" onclick="switchAdminTab('pengundang')"
+            class="admin-tab-btn shrink-0 min-h-[44px] px-4 rounded-xl text-sm font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="users" class="w-4 h-4"></i><span>Pengundang</span>
+          </button>
+          <button type="button" id="admin-tab-btn-user" onclick="switchAdminTab('user')"
+            class="admin-tab-btn shrink-0 min-h-[44px] px-4 rounded-xl text-sm font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="user-cog" class="w-4 h-4"></i><span>User</span>
+          </button>
+          <button type="button" id="admin-tab-btn-peserta" onclick="switchAdminTab('peserta')"
+            class="admin-tab-btn shrink-0 min-h-[44px] px-4 rounded-xl text-sm font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="clipboard-list" class="w-4 h-4"></i><span>Data Peserta</span>
+          </button>
+        </div>
+
+        <div id="admin-tab-event" class="admin-tab-panel card-surface p-4 sm:p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-textMain">Kelola Event</h3>
+              <p class="text-xs text-textMuted">Hanya 1 event berstatus Aktif yang tampil di halaman pendaftaran.</p>
+            </div>
+            <button type="button" onclick="openModalTambahEvent()" class="btn-primary text-xs shrink-0">
+              <i data-lucide="plus" class="w-4 h-4"></i><span>Tambah Event</span>
+            </button>
+          </div>
+          <div id="admin-list-event" class="space-y-3">
+            <p class="text-sm text-textMuted text-center py-6">Memuat daftar event...</p>
+          </div>
+        </div>
+
+        <div id="admin-tab-pengundang" class="admin-tab-panel hidden card-surface p-4 sm:p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-textMain">Kelola Pengundang</h3>
+              <p class="text-xs text-textMuted">Otomatis menjadi opsi dropdown &amp; tab sheet dinamis per pengundang.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="sinkronSemuaSheetAdmin()" class="btn-secondary text-xs">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i><span>Sinkron Sheet</span>
+              </button>
+              <button type="button" onclick="openModalTambahPengundang()" class="btn-primary text-xs">
+                <i data-lucide="plus" class="w-4 h-4"></i><span>Tambah Pengundang</span>
+              </button>
+            </div>
+          </div>
+          <div id="admin-list-pengundang" class="space-y-2.5">
+            <p class="text-sm text-textMuted text-center py-6">Memuat daftar pengundang...</p>
+          </div>
+        </div>
+
+        <div id="admin-tab-user" class="admin-tab-panel hidden card-surface p-4 sm:p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-textMain">Kelola User &amp; Password</h3>
+              <p class="text-xs text-textMuted">Atur akun Admin dan Petugas Scan yang dapat mengakses sistem.</p>
+            </div>
+            <button type="button" onclick="openModalTambahUser()" class="btn-primary text-xs shrink-0">
+              <i data-lucide="user-plus" class="w-4 h-4"></i><span>Tambah User</span>
+            </button>
+          </div>
+          <div id="admin-list-user" class="space-y-2.5">
+            <p class="text-sm text-textMuted text-center py-6">Memuat daftar user...</p>
+          </div>
+        </div>
+
+        <div id="admin-tab-peserta" class="admin-tab-panel hidden card-surface p-4 sm:p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-textMain">Data Peserta Real-Time</h3>
+              <p class="text-xs text-textMuted">Sumber data tunggal dari sheet <code class="font-mono-code">Peserta</code>.</p>
+            </div>
+            <button type="button" onclick="loadAdminPeserta(true)" class="btn-secondary text-xs shrink-0">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i><span>Muat Ulang</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 mb-4">
+            <input type="search" id="filter-peserta-search" oninput="applyFilterPesertaUI()"
+              placeholder="Cari nama / ID QR / kontak..." class="form-input text-sm sm:col-span-2">
+            <select id="filter-peserta-pengundang" onchange="applyFilterPesertaUI()" class="form-input text-sm bg-white">
+              <option value="">Semua Pengundang</option>
+            </select>
+            <select id="filter-peserta-status" onchange="applyFilterPesertaUI()" class="form-input text-sm bg-white">
+              <option value="">Semua Status</option>
+              <option value="Hadir">Hadir</option>
+              <option value="Belum">Belum Hadir</option>
+            </select>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead class="bg-navy text-white text-xs uppercase tracking-wider">
+                <tr>
+                  <th class="py-3 px-3 whitespace-nowrap">ID Tiket</th>
+                  <th class="py-3 px-3 whitespace-nowrap">Nama Peserta</th>
+                  <th class="py-3 px-3 whitespace-nowrap">Kontak</th>
+                  <th class="py-3 px-3 whitespace-nowrap">Pengundang</th>
+                  <th class="py-3 px-3 whitespace-nowrap">Status</th>
+                  <th class="py-3 px-3 whitespace-nowrap">Waktu Scan</th>
+                </tr>
+              </thead>
+              <tbody id="admin-tbody-peserta" class="divide-y divide-slate-100 bg-white">
+                <tr><td colspan="6" class="py-8 text-center text-textMuted">Memuat data peserta...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p id="admin-peserta-summary" class="text-xs text-textMuted mt-3">Menampilkan 0 peserta.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: SCANNER QR ==================== -->
+    <section id="view-scanner" class="view-section px-4 py-5">
+      <div class="max-w-md mx-auto space-y-4">
+        <div class="card-surface p-3.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="scanner-net-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+            <div class="min-w-0">
+              <p id="scanner-net-label" class="text-xs font-bold text-textMain leading-tight">Online</p>
+              <p id="scanner-queue-label" class="text-[11px] text-textMuted leading-tight truncate">Antrean offline: 0</p>
+            </div>
+          </div>
+          <button type="button" id="btn-sync-queue" onclick="syncAntreanScan(true)"
+            class="min-h-[40px] px-3 rounded-xl bg-navy text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 transition shrink-0">
+            <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+            <span>Kirim Ulang</span>
+          </button>
+        </div>
+
+        <div class="card-surface overflow-hidden">
+          <div class="bg-navy text-white px-4 py-3 flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold flex items-center gap-1.5">
+                <i data-lucide="camera" class="w-4 h-4 text-amberGold"></i>
+                <span>Scan QR Check-in</span>
+              </h2>
+              <p id="scanner-petugas-label" class="text-[11px] text-slate-300 mt-0.5">Petugas: -</p>
+            </div>
+            <span id="scanner-cam-badge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-700 text-slate-200">
+              Kamera Off
+            </span>
+          </div>
+
+          <div class="p-4">
+            <div class="relative aspect-square w-full bg-navy rounded-2xl overflow-hidden flex items-center justify-center border-2 border-slate-200">
+              <div id="qr-reader" class="w-full h-full"></div>
+              <div id="qr-reader-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-300 pointer-events-none">
+                <i data-lucide="qr-code" class="w-14 h-14 text-amberGold/70 mb-2"></i>
+                <p class="text-sm font-semibold text-white">Kamera Belakang Siap</p>
+                <p class="text-xs text-slate-400 mt-1">Tekan tombol "Mulai Kamera" di bawah untuk memindai tiket QR peserta.</p>
+              </div>
+            </div>
+
+            <div class="mt-3 grid grid-cols-2 gap-2.5">
+              <button type="button" id="btn-start-scanner" onclick="startQrScanner()" class="btn-primary w-full text-xs">
+                <i data-lucide="play" class="w-4 h-4"></i><span>Mulai Kamera</span>
+              </button>
+              <button type="button" id="btn-stop-scanner" onclick="stopQrScanner()" disabled class="btn-secondary w-full text-xs">
+                <i data-lucide="square" class="w-4 h-4"></i><span>Hentikan</span>
+              </button>
+            </div>
+
+            <div class="mt-2.5">
+              <input type="file" id="input-qr-file" accept="image/*" capture="environment" class="hidden" onchange="handleQrFileSelect(event)">
+              <button type="button" id="btn-scan-file" onclick="triggerQrFileInput()" class="btn-accent w-full text-xs">
+                <i data-lucide="camera" class="w-4 h-4"></i>
+                <span>Scan Lewat Foto Kamera HP (Alternatif)</span>
+              </button>
+            </div>
+
+            <form id="form-manual-scan" onsubmit="handleManualScan(event)" class="mt-4 pt-4 border-t border-slate-100">
+              <label for="input-manual-kode" class="text-[11px] font-bold uppercase tracking-wider text-textMuted block mb-1.5">
+                Input Kode QR Manual (Opsional)
+              </label>
+              <div class="flex gap-2">
+                <input type="text" id="input-manual-kode" placeholder="REG-EVT001-XXXXX" autocapitalize="characters"
+                  class="form-input font-mono-code text-sm uppercase flex-1">
+                <button type="submit" class="btn-accent text-xs px-4 shrink-0">Cek</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card-surface p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-textMain">Riwayat Scan Saya</h3>
+            <button type="button" onclick="loadRiwayatScan()" class="text-xs font-semibold text-navy hover:underline flex items-center gap-1">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span>Segarkan</span>
+            </button>
+          </div>
+          <div id="scanner-riwayat-list" class="space-y-2 text-sm">
+            <p class="text-xs text-textMuted text-center py-3">Belum ada riwayat scan.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY KONFIRMASI HASIL SCAN BESAR -->
+    <div id="scan-result-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+      <div id="scan-result-card" class="w-full max-w-sm rounded-3xl p-6 text-white text-center shadow-2xl animate-fade-in">
+        <div id="scan-result-icon" class="w-20 h-20 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="check-circle-2" class="w-12 h-12"></i>
+        </div>
+        <h2 id="scan-result-title" class="text-2xl font-extrabold tracking-tight uppercase">BERHASIL</h2>
+        <p id="scan-result-subtitle" class="text-sm text-white/90 mt-1">Check-in peserta tercatat.</p>
+        <div class="mt-5 bg-black/20 rounded-2xl p-4 text-left space-y-1.5 text-sm">
+          <p class="font-mono-code text-center text-base font-bold tracking-wider mb-2" id="scan-result-kode">-</p>
+          <div class="flex justify-between gap-2">
+            <span class="text-white/75">Nama</span>
+            <span id="scan-result-nama" class="font-bold text-right">-</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-white/75">Pengundang</span>
+            <span id="scan-result-pengundang" class="font-semibold text-right">-</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-white/75">Waktu</span>
+            <span id="scan-result-waktu" class="font-mono-code text-xs text-right self-center">-</span>
+          </div>
+        </div>
+        <button type="button" onclick="closeScanOverlayAndResume()"
+          class="mt-6 w-full min-h-[52px] rounded-2xl bg-white text-navy font-extrabold text-base shadow-lg active:scale-[0.98] transition">
+          Lanjut Scan Berikutnya
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="py-4 px-4 text-center text-[11px] text-textMuted">
+    &copy; 2026 Sistem Pendaftaran Event &amp; QR Check-in
+  </footer>
+
+  <script>
+    window.INITIAL_PAGE = new URLSearchParams(window.location.search).get('page') || 'peserta';
+  </script>
+
+  <!-- Konfigurasi URL API & Modul JavaScript Frontend -->
+  <script src="js/config.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/peserta.js"></script>
+  <script src="js/admin.js"></script>
+  <script src="js/scanner.js"></script>
+
+</body>
+</html>
